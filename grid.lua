@@ -1,71 +1,146 @@
-local chatbox = peripheral.find("chat_box")
-local invbox = {peripheral.find("inventory_manager")}
-local barrel = {peripheral.find("minecraft:barrel")}
+-- grid 2.0 that is actually good noW
 
-local event, username, message, uuid, isHidden, messageUtf8
-local tokens = {}
-local whitelist = {} -- Add users here (e.g. {["Jeb_"]=1,["Notch"]=2}
+redstone.setOutput("top", false)
+local invbox = {peripheral.find("inventoryManager")}
+local chatbox = peripheral.find("chatBox")
 
-local function main()
+local whitelisted = {} -- add users here in ORDER OF THE MEMORY CARDS example: {["Jeb"]=1,["Notch"]=2}
+local emptyConfirm = ""
+
+function withdraw()
   while true do
-    -- Tokenize message
-    rs.setOutput("back", true)
-    event, username, message, uuid, isHidden, messageUtf8 = os.pullEvent("chat")
-    for token in string.gmatch(message, "%S+") do
-      table.insert(tokens, token)
-    end
-
-    -- Check to see if it is a whitelisted user + a grid command
-    if tokens[1]:lower() == "^grid" then
-      print("hi user")
-      if whitelist[username] then
-        print("hi me")
-
-        -- Check the command
-        if tokens[2] then
-
-        if tokens[2]:lower() == "trash" then
-          print("Trash cmnd")
-          if tokens[3] and tokens[4] then
-            print("\\_ Inv check")
-            for i, item in pairs(invbox[whitelist[username]].getItems()) do
-              if item.name == "minecraft:"..table.concat(tokens, "_", 4):lower() then
-                invbox[whitelist[username]].removeItemFromPlayer("right", {name=item.name, toslot=1, fromslot=item.slot, count=tonumber(tokens[3])})
-                chatbox.sendMessageToPlayer("Removing "..item.displayName.." from inventory. :checkmark:",username,"Grid")
-                break
-              end
-            end
-          else
-            if invbox[whitelist[username]].getItemInHand() then
-              chatbox.sendMessageToPlayer("Removing "..invbox[whitelist[username]].getItemInHand().displayName.." from inventory. :checkmark:",username,"Grid")
-              invbox[whitelist[username]].removeItemFromPlayer("right", {name=invbox[whitelist[username]].getItemInHand().name, toslot=1, fromslot=98, count=64})
-            else
-              chatbox.sendMessageToPlayer("No item to trash. :x:",username,"Grid")
-            end
-          end
-        elseif tokens[2]:lower() == "echo" then
-          chatbox.sendMessageToPlayer(table.concat(tokens, " ", 3),username,"Grid")
-        elseif tokens[2]:lower() == "empty" then
-          chatbox.sendMessageToPlayer("Emptying trash...",username,"Grid")
-          rs.setOutput("back", false)
-          sleep(8)
-          rs.setOutput("back", true)
-          chatbox.sendMessageToPlayer("Trash emptied! :checkmark:",username,"Grid")
-        elseif tokens[2]:lower() == "undo" then
-          invbox[whitelist[username]].addItemToPlayer("right", {name=barrel[whitelist[username]].getItemDetail(1).name, toslot=98, fromslot=1, count=64})
-        else
-          chatbox.sendMessageToPlayer("Unknown command :x:",username,"Grid")
+    sleep(0.05)
+    for index, inv in ipairs(invbox) do
+      pcall(function()
+        if inv.getOwner() ~= nil and inv.isSpaceAvailable() then
+          inv.addItemToPlayer("down", {count=64})
         end
-        else
-          chatbox.sendMessageToPlayer("Invalid arguments :x:",username,"Grid")
-        end
-      else
-        chatbox.sendMessageToPlayer("Not permitted to use this Grid setup :x:",username,"Grid")
-      end
+      end)
     end
-    tokens = {}
-    sleep(0.2)
   end
 end
 
-main()
+function deposit()
+  while true do
+    local event, username, message, uuid, isHidden, messageUtf8 = os.pullEvent("chat")
+    local tokens = {}
+    for token in message:gmatch("%S+") do
+      table.insert(tokens,token:lower())
+    end
+    print(table.concat(tokens," "))
+    if tokens[1] == "grid" and isHidden == true then
+      if whitelisted[username] then
+        if #tokens > 1 then
+          if tokens[2] == "echo" then
+            if #tokens > 2 then
+              chatbox.sendMessageToPlayer(table.concat(tokens," ", 3), username, "GRID")
+            else
+              chatbox.sendMessageToPlayer(":x: I need something to echo!", username, "GRID")
+            end
+          elseif tokens[2] == "deposit" then
+            if emptyConfirm == username then
+              emptyConfirm = ""
+              chatbox.sendMessageToPlayer("Cancelling emptying",username, "GRID")
+            end
+            local victim = invbox[whitelisted[username]].getItemInHand()
+            if victim.name ~= nil then
+              if tokens[3] == "all" then
+                invbox[whitelisted[username]].removeItemFromPlayer("right", {name=victim.name, nbt=victim.nbt, count=2304})
+                chatbox.sendMessageToPlayer("Attempted to deposit all "..victim.displayName, username, "GRID")
+              else
+                invbox[whitelisted[username]].removeItemFromPlayer("right", {name=victim.name, nbt=victim.nbt, count=64})
+                chatbox.sendMessageToPlayer("Attempted to deposit "..victim.displayName, username, "GRID")
+              end
+            else
+              chatbox.sendMessageToPlayer(":x: I need something to deposit!", username, "GRID")
+            end
+          elseif tokens[2] == "trash" then
+            if emptyConfirm == username then
+              emptyConfirm = ""
+              chatbox.sendMessageToPlayer("Cancelling emptying",username, "GRID")
+            end
+            local victim = invbox[whitelisted[username]].getItemInHand()
+            if victim.name ~= nil then
+              if tokens[3] == "all" then
+                invbox[whitelisted[username]].removeItemFromPlayer("top", {name=victim.name, nbt=victim.nbt, count=2304})
+                chatbox.sendMessageToPlayer("Attempted to trash all "..victim.displayName, username, "GRID")
+              else
+                invbox[whitelisted[username]].removeItemFromPlayer("top", {name=victim.name, nbt=victim.nbt, count=64})
+                chatbox.sendMessageToPlayer("Attempted to trash "..victim.displayName, username, "GRID")
+              end
+            else
+              chatbox.sendMessageToPlayer(":x: I need something to trash!", username, "GRID")
+            end
+          elseif tokens[2] == "empty" and tokens[3] == "confirm" and emptyConfirm == username then
+            chatbox.sendMessageToPlayer("Emptying...", username, "GRID")
+            redstone.setOutput("back",true)
+            sleep(5)
+            redstone.setOutput("back",false)
+            chatbox.sendMessageToPlayer("...Trash emptied :checkmark:", username, "GRID")
+            emptyConfirm = ""
+          elseif tokens[2] == "empty" then
+            if emptyConfirm == username then
+              emptyConfirm = ""
+              chatbox.sendMessageToPlayer("Cancelling emptying",username, "GRID")
+            else
+              chatbox.sendMessageToPlayer("Are you sure? Any items will be permanently lost. Use '$grid empty confirm' to proceed", username, "GRID")
+              emptyConfirm = username
+            end
+          else
+            if emptyConfirm == username then
+              emptyConfirm = ""
+              chatbox.sendMessageToPlayer("Cancelling emptying",username, "GRID")
+            end
+            chatbox.sendMessageToPlayer(":x: Unknown command. Check your spelling maybe?", username, "GRID")
+          end
+        else
+          if emptyConfirm == username then
+            emptyConfirm = ""
+            chatbox.sendMessageToPlayer("Cancelling emptying",username, "GRID")
+          end
+          chatbox.sendMessageToPlayer(":x: Command required for use (e.g. deposit)", username, "GRID")
+        end
+      else
+        chatbox.sendMessageToPlayer(":x: You are not whitelisted!", username, "GRID")
+      end
+    elseif tokens[1] == "dp" and isHidden == true then
+      if emptyConfirm == username then
+        emptyConfirm = ""
+        chatbox.sendMessageToPlayer("Cancelling emptying",username, "GRID")
+      end
+      if whitelisted[username] then
+        local victim = invbox[whitelisted[username]].getItemInHand()
+        if victim.name ~= nil then
+          if tokens[2] == "all" then
+            invbox[whitelisted[username]].removeItemFromPlayer("right", {name=victim.name, nbt=victim.nbt, count=2304})
+             chatbox.sendMessageToPlayer("Attempted to deposit all "..victim.displayName, username, "GRID")
+           else
+            invbox[whitelisted[username]].removeItemFromPlayer("right", {name=victim.name, nbt=victim.nbt, count=64})
+            chatbox.sendMessageToPlayer("Attempted to deposit "..victim.displayName, username, "GRID")
+          end
+        else
+          chatbox.sendMessageToPlayer(":x: I need something to deposit!", username, "GRID")
+        end
+      end
+    elseif (tokens[1] == "trash" or tokens[1] == "trs" or tokens[1] == "del") and isHidden == true and whitelisted[username] then
+      if emptyConfirm == username then
+        emptyConfirm = ""
+        chatbox.sendMessageToPlayer("Cancelling emptying",username, "GRID")
+      end
+      local victim = invbox[whitelisted[username]].getItemInHand()
+      if victim.name ~= nil then
+        if tokens[3] == "all" then
+          invbox[whitelisted[username]].removeItemFromPlayer("top", {name=victim.name, nbt=victim.nbt, count=2304})
+          chatbox.sendMessageToPlayer("Attempted to trash all "..victim.displayName, username, "GRID")
+         else
+          invbox[whitelisted[username]].removeItemFromPlayer("top", {name=victim.name, nbt=victim.nbt, count=64})
+          chatbox.sendMessageToPlayer("Attempted to trash "..victim.displayName, username, "GRID")
+        end
+      else
+        chatbox.sendMessageToPlayer(":x: I need something to trash!", username, "GRID")
+      end
+    end
+  end
+end
+
+parallel.waitForAll(withdraw, deposit)
