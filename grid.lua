@@ -1,15 +1,23 @@
 -- grid 2.0 that is actually good noW
 
 redstone.setOutput("top", false)
-local invbox = {peripheral.find("inventoryManager")}
-local chatbox = peripheral.find("chatBox")
+local invbox = {peripheral.find("inventory_manager")}
+local chatbox = peripheral.find("chat_box")
 
-local whitelisted = {} -- add users here in ORDER OF THE MEMORY CARDS example: {["Jeb"]=1,["Notch"]=2}
+local whitelisted = {}
+
+for i = 1, #invbox do
+  local owner = invbox[i].getOwner()
+  if owner then
+    whitelisted[owner] = i
+  end
+end
+
 local emptyConfirm = ""
 
 function withdraw()
   while true do
-    sleep(0.05)
+    sleep(0.25)
     for index, inv in ipairs(invbox) do
       pcall(function()
         if inv.getOwner() ~= nil and inv.isSpaceAvailable() then
@@ -43,7 +51,7 @@ function deposit()
               chatbox.sendMessageToPlayer("Cancelling emptying",username, "GRID")
             end
             local victim = invbox[whitelisted[username]].getItemInHand()
-            if victim.name ~= nil then
+            if victim ~= nil then
               if tokens[3] == "all" then
                 invbox[whitelisted[username]].removeItemFromPlayer("right", {name=victim.name, nbt=victim.nbt, count=2304})
                 chatbox.sendMessageToPlayer("Attempted to deposit all "..victim.displayName, username, "GRID")
@@ -110,7 +118,7 @@ function deposit()
       end
       if whitelisted[username] then
         local victim = invbox[whitelisted[username]].getItemInHand()
-        if victim.name ~= nil then
+        if victim ~= nil then
           if tokens[2] == "all" then
             invbox[whitelisted[username]].removeItemFromPlayer("right", {name=victim.name, nbt=victim.nbt, count=2304})
              chatbox.sendMessageToPlayer("Attempted to deposit all "..victim.displayName, username, "GRID")
@@ -128,7 +136,7 @@ function deposit()
         chatbox.sendMessageToPlayer("Cancelling emptying",username, "GRID")
       end
       local victim = invbox[whitelisted[username]].getItemInHand()
-      if victim.name ~= nil then
+      if victim ~= nil then
         if tokens[3] == "all" then
           invbox[whitelisted[username]].removeItemFromPlayer("top", {name=victim.name, nbt=victim.nbt, count=2304})
           chatbox.sendMessageToPlayer("Attempted to trash all "..victim.displayName, username, "GRID")
